@@ -1,91 +1,142 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
-// ─── Question Bank ───────────────────────────────────────────────────────────
+// ─── Question Bank ─────────────────────────────────────────────────────────
+// Each question: short label (1-3 words), visual comparison options, difficulty tier
 interface Question {
-  q: string;
+  q: string;       // 1–3 word prompt
   options: string[];
   answer: string;
+  tier: 1 | 2 | 3 | 4; // 1=easiest, 4=hardest
 }
 
 const QUESTIONS: Question[] = [
-  { q: "How many sides does a triangle have?", options: ["2", "3", "4", "5"], answer: "3" },
-  { q: "What color is the sky?", options: ["Green", "Red", "Blue", "Yellow"], answer: "Blue" },
-  { q: "What is 2 + 2?", options: ["3", "4", "5", "6"], answer: "4" },
-  { q: "Which animal says 'meow'?", options: ["Dog", "Cat", "Cow", "Duck"], answer: "Cat" },
-  { q: "How many days in a week?", options: ["5", "6", "7", "8"], answer: "7" },
-  { q: "What is the opposite of hot?", options: ["Warm", "Cold", "Soft", "Dark"], answer: "Cold" },
-  { q: "How many legs does a spider have?", options: ["6", "8", "10", "4"], answer: "8" },
-  { q: "What is 10 ÷ 2?", options: ["3", "4", "5", "6"], answer: "5" },
-  { q: "Which planet is closest to the Sun?", options: ["Earth", "Mars", "Mercury", "Venus"], answer: "Mercury" },
-  { q: "What color is a banana?", options: ["Red", "Green", "Yellow", "Blue"], answer: "Yellow" },
-  { q: "How many months in a year?", options: ["10", "11", "12", "13"], answer: "12" },
-  { q: "What is 5 × 3?", options: ["12", "15", "18", "20"], answer: "15" },
-  { q: "Which ocean is the largest?", options: ["Atlantic", "Indian", "Arctic", "Pacific"], answer: "Pacific" },
-  { q: "How many hours in a day?", options: ["20", "22", "24", "26"], answer: "24" },
-  { q: "What shape is a wheel?", options: ["Square", "Triangle", "Circle", "Rectangle"], answer: "Circle" },
-  { q: "Which fruit is red and round?", options: ["Banana", "Apple", "Grape", "Lemon"], answer: "Apple" },
-  { q: "How many zeros in one thousand?", options: ["2", "3", "4", "5"], answer: "3" },
-  { q: "What is the boiling point of water (°C)?", options: ["90", "100", "110", "120"], answer: "100" },
-  { q: "Which is faster, a cheetah or a horse?", options: ["Horse", "Cheetah", "Same", "Neither"], answer: "Cheetah" },
-  { q: "How many letters in the English alphabet?", options: ["24", "25", "26", "27"], answer: "26" },
-  { q: "What is 7 × 7?", options: ["42", "47", "49", "56"], answer: "49" },
-  { q: "Which gas do plants absorb?", options: ["Oxygen", "Nitrogen", "CO2", "Helium"], answer: "CO2" },
-  { q: "How many continents on Earth?", options: ["5", "6", "7", "8"], answer: "7" },
-  { q: "What color is grass?", options: ["Blue", "Green", "Brown", "Yellow"], answer: "Green" },
-  { q: "Which direction does the sun rise?", options: ["West", "North", "South", "East"], answer: "East" },
-  { q: "How many minutes in an hour?", options: ["30", "45", "60", "90"], answer: "60" },
-  { q: "What is the largest continent?", options: ["Africa", "Asia", "Europe", "America"], answer: "Asia" },
-  { q: "How many teeth does an adult human have?", options: ["28", "30", "32", "34"], answer: "32" },
-  { q: "What is 100 − 37?", options: ["53", "63", "73", "83"], answer: "63" },
-  { q: "Which bird can't fly?", options: ["Eagle", "Parrot", "Penguin", "Sparrow"], answer: "Penguin" },
-  { q: "What is 3 × 3?", options: ["6", "7", "9", "12"], answer: "9" },
-  { q: "How many wheels does a bicycle have?", options: ["1", "2", "3", "4"], answer: "2" },
-  { q: "What is the fastest land animal?", options: ["Lion", "Horse", "Cheetah", "Leopard"], answer: "Cheetah" },
-  { q: "Which season comes after summer?", options: ["Spring", "Winter", "Autumn", "None"], answer: "Autumn" },
-  { q: "How many seconds in a minute?", options: ["30", "60", "90", "100"], answer: "60" },
-  { q: "What is 8 + 7?", options: ["13", "14", "15", "16"], answer: "15" },
-  { q: "What is the capital of France?", options: ["Rome", "Berlin", "Paris", "Madrid"], answer: "Paris" },
-  { q: "How many colors in a rainbow?", options: ["5", "6", "7", "8"], answer: "7" },
-  { q: "What is 9 × 9?", options: ["72", "81", "90", "99"], answer: "81" },
-  { q: "Which planet is known as the Red Planet?", options: ["Venus", "Jupiter", "Mars", "Saturn"], answer: "Mars" },
+  // ── TIER 1: Dead simple, instant recognition ──────────────────────────────
+  { q: "2 + 2", options: ["3", "4", "5", "6"], answer: "4", tier: 1 },
+  { q: "🔥 or 💧?", options: ["🔥 Hot", "💧 Cold", "💨 Wind", "❄️ Ice"], answer: "🔥 Hot", tier: 1 },
+  { q: "Bigger?", options: ["🐘", "🐭", "🐔", "🐇"], answer: "🐘", tier: 1 },
+  { q: "5 + 3", options: ["7", "8", "9", "10"], answer: "8", tier: 1 },
+  { q: "Faster?", options: ["🚗", "🚲", "🐢", "🛴"], answer: "🚗", tier: 1 },
+  { q: "10 − 4", options: ["5", "6", "7", "8"], answer: "6", tier: 1 },
+  { q: "More legs?", options: ["🐙", "🐕", "🐦", "🐟"], answer: "🐙", tier: 1 },
+  { q: "3 × 3", options: ["6", "7", "9", "12"], answer: "9", tier: 1 },
+  { q: "Heaviest?", options: ["🪨", "🍃", "🪶", "🧁"], answer: "🪨", tier: 1 },
+  { q: "20 ÷ 4", options: ["4", "5", "6", "7"], answer: "5", tier: 1 },
+
+  // ── TIER 2: Easy but requires a split second of thought ───────────────────
+  { q: "Larger?", options: ["🌍", "🌕", "☀️", "⭐"], answer: "☀️", tier: 2 },
+  { q: "7 × 8", options: ["54", "56", "58", "64"], answer: "56", tier: 2 },
+  { q: "Coldest?", options: ["🏔️ Peak", "🏖️ Beach", "🌋 Volcano", "🏜️ Desert"], answer: "🏔️ Peak", tier: 2 },
+  { q: "15 + 17", options: ["30", "31", "32", "33"], answer: "32", tier: 2 },
+  { q: "Longest?", options: ["🦒 Neck", "🐍 Body", "🦅 Wing", "🦷 Tooth"], answer: "🐍 Body", tier: 2 },
+  { q: "48 ÷ 6", options: ["6", "7", "8", "9"], answer: "8", tier: 2 },
+  { q: "Further?", options: ["🌙 Moon", "☀️ Sun", "✈️ Plane", "🛸 UFO"], answer: "☀️ Sun", tier: 2 },
+  { q: "9 × 9", options: ["72", "81", "90", "99"], answer: "81", tier: 2 },
+  { q: "More?", options: ["100²", "1000", "99×9", "500×2"], answer: "100²", tier: 2 },
+  { q: "Heavier?", options: ["🐋 Whale", "🦣 Mammoth", "🦏 Rhino", "🐊 Croc"], answer: "🐋 Whale", tier: 2 },
+
+  // ── TIER 3: Tricky, requires recall ───────────────────────────────────────
+  { q: "√144", options: ["10", "11", "12", "13"], answer: "12", tier: 3 },
+  { q: "Oldest?", options: ["🐢 Tortoise", "🐘 Elephant", "🦜 Parrot", "🐋 Whale"], answer: "🐢 Tortoise", tier: 3 },
+  { q: "17 × 6", options: ["92", "100", "102", "108"], answer: "102", tier: 3 },
+  { q: "Deeper?", options: ["🌊 Ocean", "🏔️ Mountain", "🕳️ Cave", "🌋 Crater"], answer: "🌊 Ocean", tier: 3 },
+  { q: "2¹⁰", options: ["512", "1024", "2048", "256"], answer: "1024", tier: 3 },
+  { q: "Faster light?", options: ["Sound", "Light", "Radio", "Same"], answer: "Light", tier: 3 },
+  { q: "23 × 4", options: ["88", "90", "92", "96"], answer: "92", tier: 3 },
+  { q: "More bones?", options: ["🦈 Shark", "👶 Baby", "🐍 Snake", "👴 Adult"], answer: "👶 Baby", tier: 3 },
+  { q: "√625", options: ["20", "25", "30", "35"], answer: "25", tier: 3 },
+  { q: "Closer Sun?", options: ["Venus", "Mars", "Mercury", "Earth"], answer: "Mercury", tier: 3 },
+
+  // ── TIER 4: Hard, counter-intuitive ───────────────────────────────────────
+  { q: "13 × 13", options: ["156", "163", "169", "172"], answer: "169", tier: 4 },
+  { q: "Denser?", options: ["🪵 Wood", "💎 Diamond", "🔩 Steel", "🪨 Granite"], answer: "💎 Diamond", tier: 4 },
+  { q: "2⁸", options: ["128", "256", "512", "64"], answer: "256", tier: 4 },
+  { q: "Hotter core?", options: ["☀️ Sun", "🌍 Earth", "Same", "⭐ Star"], answer: "🌍 Earth", tier: 4 },
+  { q: "111 × 9", options: ["989", "999", "1001", "1011"], answer: "999", tier: 4 },
+  { q: "Faster fall?", options: ["🪶 Feather", "🔨 Hammer", "Same*", "Depends"], answer: "Same*", tier: 4 },
+  { q: "37 × 3", options: ["108", "110", "111", "114"], answer: "111", tier: 4 },
+  { q: "Largest organ?", options: ["🫀 Heart", "🧠 Brain", "🫁 Lung", "🫧 Skin"], answer: "🫧 Skin", tier: 4 },
+  { q: "√2025", options: ["40", "42", "45", "48"], answer: "45", tier: 4 },
+  { q: "Most water?", options: ["🌊 Oceans", "🧊 Ice", "☁️ Clouds", "🪨 Ground"], answer: "🌊 Oceans", tier: 4 },
 ];
+
+// Sorted by tier so the game always starts easy and gets hard
+const SORTED_QUESTIONS = [...QUESTIONS].sort((a, b) => a.tier - b.tier);
 
 function shuffle<T>(arr: T[]): T[] {
   return [...arr].sort(() => Math.random() - 0.5);
 }
 
+// Shuffle within each tier to keep ordering but add variety
+function buildQueue(): Question[] {
+  const t1 = shuffle(QUESTIONS.filter((q) => q.tier === 1));
+  const t2 = shuffle(QUESTIONS.filter((q) => q.tier === 2));
+  const t3 = shuffle(QUESTIONS.filter((q) => q.tier === 3));
+  const t4 = shuffle(QUESTIONS.filter((q) => q.tier === 4));
+  // After going through all tiers once, loop the hardest ones
+  return [...t1, ...t2, ...t3, ...t4, ...shuffle([...t3, ...t4])];
+}
+
 // ─── Constants ───────────────────────────────────────────────────────────────
 type Screen = "home" | "game" | "result";
-const PREVIEW_MS = 500;       // buttons disabled for 0.5s after question appears
-const TIMER_EASY_MS = 1500;   // first 3 questions: 1.5s
-const TIMER_NORMAL_MS = 1000; // after Q3: 1s
-const EASY_QUESTIONS = 3;     // number of "easy" (longer timer) questions
-const STRESS_THRESHOLD = 300; // last 300ms = red + stress
+const PREVIEW_MS = 500;
+const TIMER_EASY_MS = 1500;   // tier 1 questions
+const TIMER_NORMAL_MS = 1000; // tier 2+
+const EASY_QUESTIONS = 3;     // first N questions get easy timer
+const STRESS_THRESHOLD = 300; // last 300ms → red stress
 
-// ─── Local best score ─────────────────────────────────────────────────────────
+// ─── Coin system ─────────────────────────────────────────────────────────────
+function coinsForScore(score: number): number {
+  if (score === 0) return 0;
+  // Base: 5 coins per correct answer, bonus for streaks
+  let coins = score * 5;
+  if (score >= 5)  coins += 10;   // +10 bonus at 5
+  if (score >= 10) coins += 25;   // +25 bonus at 10
+  if (score >= 15) coins += 50;   // +50 bonus at 15
+  if (score >= 20) coins += 100;  // +100 bonus at 20
+  return coins;
+}
+
+function getTotalCoins(): number {
+  return parseInt(localStorage.getItem("iq_coins") ?? "0", 10);
+}
+
+function addCoins(amount: number) {
+  const current = getTotalCoins();
+  localStorage.setItem("iq_coins", String(current + amount));
+}
+
+// ─── Best score ───────────────────────────────────────────────────────────────
 function getBestScore(): number {
   return parseInt(localStorage.getItem("iq_best") ?? "0", 10);
 }
 function saveBestScore(score: number) {
-  const current = getBestScore();
-  if (score > current) localStorage.setItem("iq_best", String(score));
+  if (score > getBestScore()) localStorage.setItem("iq_best", String(score));
 }
 
 // ─── Emotional messages ───────────────────────────────────────────────────────
 function getMessage(score: number): { emoji: string; text: string } {
-  if (score === 0) return { emoji: "💀", text: "Didn't even start..." };
-  if (score === 1) return { emoji: "😬", text: "Rough start." };
-  if (score <= 3) return { emoji: "😅", text: "You can do better!" };
-  if (score <= 6) return { emoji: "🔥", text: "Getting warm!" };
+  if (score === 0) return { emoji: "💀", text: "Zero. Ouch." };
+  if (score === 1) return { emoji: "😬", text: "Barely alive." };
+  if (score <= 3)  return { emoji: "😅", text: "Try harder!" };
+  if (score <= 6)  return { emoji: "🔥", text: "Getting warm!" };
   if (score <= 10) return { emoji: "⚡", text: "Lightning fast!" };
   if (score <= 15) return { emoji: "🧠", text: "Massive brain!" };
-  return { emoji: "👑", text: "ABSOLUTE GENIUS!" };
+  if (score <= 20) return { emoji: "👑", text: "Genius mode!" };
+  return { emoji: "🌌", text: "INHUMAN." };
 }
 
 // ─── Home Screen ─────────────────────────────────────────────────────────────
-function HomeScreen({ onStart, bestScore }: { onStart: () => void; bestScore: number }) {
+function HomeScreen({
+  onStart,
+  bestScore,
+  totalCoins,
+}: {
+  onStart: () => void;
+  bestScore: number;
+  totalCoins: number;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white px-6 gap-10">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white px-6 gap-8">
       <div className="text-center">
         <div className="text-6xl font-black tracking-tighter leading-none text-white">
           1<span className="text-yellow-400">SEC</span>
@@ -94,18 +145,27 @@ function HomeScreen({ onStart, bestScore }: { onStart: () => void; bestScore: nu
       </div>
 
       <p className="text-center text-gray-400 text-sm max-w-xs leading-relaxed">
-        Answer fast. Think faster. You have{" "}
+        Answer fast. Think faster.{" "}
         <span className="text-yellow-400 font-bold">1 second</span> per question.
         <br />
         <span className="text-gray-600">One mistake and it's over.</span>
       </p>
 
-      {bestScore > 0 && (
-        <div className="text-center">
-          <div className="text-xs text-gray-600 mb-1 tracking-widest uppercase">Best Score</div>
-          <div className="text-3xl font-black text-yellow-400">{bestScore}</div>
-        </div>
-      )}
+      {/* Stats row */}
+      <div className="flex gap-8">
+        {bestScore > 0 && (
+          <div className="text-center">
+            <div className="text-xs text-gray-600 mb-1 tracking-widest uppercase">Best</div>
+            <div className="text-3xl font-black text-yellow-400">{bestScore}</div>
+          </div>
+        )}
+        {totalCoins > 0 && (
+          <div className="text-center">
+            <div className="text-xs text-gray-600 mb-1 tracking-widest uppercase">Coins</div>
+            <div className="text-3xl font-black text-amber-400">🪙 {totalCoins}</div>
+          </div>
+        )}
+      </div>
 
       <button
         onClick={onStart}
@@ -133,10 +193,8 @@ function GameScreen({
   score: number;
   onAnswer: (selected: string) => void;
 }) {
-  // Which timer duration applies to this question
   const timerMs = questionIndex < EASY_QUESTIONS ? TIMER_EASY_MS : TIMER_NORMAL_MS;
 
-  // phase: "preview" → buttons locked for 0.5s, "active" → timer running
   const [phase, setPhase] = useState<"preview" | "active">("preview");
   const [elapsed, setElapsed] = useState(0);
   const [answered, setAnswered] = useState<string | null>(null);
@@ -145,13 +203,11 @@ function GameScreen({
   const doneRef = useRef(false);
 
   useEffect(() => {
-    // Reset on every new question
     setPhase("preview");
     setElapsed(0);
     setAnswered(null);
     doneRef.current = false;
 
-    // Preview phase: 0.5s lock, then switch to active and start the real timer
     const previewTimeout = setTimeout(() => {
       setPhase("active");
       startRef.current = Date.now();
@@ -160,7 +216,6 @@ function GameScreen({
         if (doneRef.current) return;
         const delta = Date.now() - startRef.current;
         setElapsed(delta);
-
         if (delta >= timerMs) {
           doneRef.current = true;
           onAnswer("__timeout__");
@@ -168,7 +223,6 @@ function GameScreen({
         }
         rafRef.current = requestAnimationFrame(tick);
       };
-
       rafRef.current = requestAnimationFrame(tick);
     }, PREVIEW_MS);
 
@@ -195,9 +249,16 @@ function GameScreen({
   const isStress = !isPreviewing && remaining <= STRESS_THRESHOLD;
   const isEasy = questionIndex < EASY_QUESTIONS;
 
+  // Tier badge
+  const tierLabel =
+    question.tier === 1 ? { text: "EASY", color: "text-blue-400" }
+    : question.tier === 2 ? { text: "MEDIUM", color: "text-yellow-400" }
+    : question.tier === 3 ? { text: "HARD", color: "text-orange-400" }
+    : { text: "INSANE", color: "text-red-400" };
+
   return (
     <div
-      className={`flex flex-col min-h-screen bg-black text-white px-5 py-8 gap-6 transition-colors duration-100 ${
+      className={`flex flex-col min-h-screen bg-black text-white px-5 py-8 gap-5 transition-colors duration-100 ${
         isStress ? "bg-red-950/30" : ""
       }`}
     >
@@ -205,9 +266,9 @@ function GameScreen({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="text-xs text-gray-500 font-mono">Q{questionIndex + 1}</div>
-          {isEasy && (
-            <div className="text-xs text-blue-400 font-bold tracking-wider">EASY</div>
-          )}
+          <div className={`text-xs font-bold tracking-wider ${tierLabel.color}`}>
+            {isEasy ? "EASY" : tierLabel.text}
+          </div>
         </div>
         <div className="flex items-center gap-1 text-yellow-400 font-bold text-sm">
           <span>⚡</span>
@@ -218,7 +279,6 @@ function GameScreen({
       {/* Timer bar */}
       <div className="relative h-2 rounded-full bg-gray-800 overflow-hidden">
         {isPreviewing ? (
-          // Solid full bar during preview — shrinks to nothing then restarts
           <div className="absolute left-0 top-0 h-full w-full rounded-full bg-blue-400 opacity-40" />
         ) : (
           <div
@@ -248,9 +308,11 @@ function GameScreen({
         {(remaining / 1000).toFixed(2)}
       </div>
 
-      {/* Question */}
+      {/* Question — big and bold, 1-3 words */}
       <div className="flex-1 flex items-center justify-center">
-        <h2 className="text-center text-xl font-bold leading-tight px-2">{question.q}</h2>
+        <h2 className="text-center text-4xl font-black leading-tight px-2 tracking-tight">
+          {question.q}
+        </h2>
       </div>
 
       {/* Options */}
@@ -270,10 +332,10 @@ function GameScreen({
               key={opt}
               onClick={() => handleAnswer(opt)}
               disabled={isPreviewing}
-              className={`rounded-xl border-2 py-5 px-3 text-center font-bold text-base
-                          transition-all duration-75 ${bg} ${
-                            !isPreviewing && !answered ? "active:scale-95" : ""
-                          }`}
+              className={`rounded-xl border-2 py-5 px-2 text-center font-bold text-base
+                          transition-all duration-75 leading-tight ${bg} ${
+                !isPreviewing && !answered ? "active:scale-95" : ""
+              }`}
             >
               {opt}
             </button>
@@ -281,10 +343,9 @@ function GameScreen({
         })}
       </div>
 
-      {/* Preview hint */}
       {isPreviewing && (
         <p className="text-center text-xs text-blue-400 animate-pulse -mt-2 pb-2">
-          Read the question…
+          Look carefully…
         </p>
       )}
     </div>
@@ -294,21 +355,22 @@ function GameScreen({
 // ─── Result Screen ────────────────────────────────────────────────────────────
 function ResultScreen({
   score,
+  coinsEarned,
   onRetry,
 }: {
   score: number;
+  coinsEarned: number;
   onRetry: () => void;
 }) {
   const bestScore = getBestScore();
-  const isNewBest = score >= bestScore && score > 0;
+  const totalCoins = getTotalCoins();
+  const isNewBest = score > 0 && score >= bestScore;
   const { emoji, text } = getMessage(score);
 
   const handleShare = () => {
-    const shareText = `I scored ${score} in 1 SECOND IQ. Can you beat me? 🧠⚡`;
+    const shareText = `I scored ${score} in 1 SECOND IQ 🧠⚡ Can you beat me?`;
     if (navigator.share) {
-      navigator
-        .share({ text: shareText })
-        .catch(() => {/* user dismissed */});
+      navigator.share({ text: shareText }).catch(() => {/* dismissed */});
     } else {
       navigator.clipboard
         .writeText(shareText)
@@ -318,11 +380,11 @@ function ResultScreen({
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white px-6 gap-7">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white px-6 gap-6">
       {/* Emoji */}
       <div className="text-7xl">{emoji}</div>
 
-      {/* Emotional message */}
+      {/* Message */}
       <div className="text-xl font-black tracking-wider text-center text-gray-200">{text}</div>
 
       {/* Score */}
@@ -331,7 +393,7 @@ function ResultScreen({
         <div className="text-gray-500 text-sm mt-1">correct answers</div>
       </div>
 
-      {/* Best score */}
+      {/* Best score badge */}
       <div className="text-center">
         {isNewBest && score > 0 ? (
           <div className="text-green-400 font-bold text-sm tracking-wider">🏆 NEW BEST!</div>
@@ -341,6 +403,15 @@ function ResultScreen({
           </div>
         )}
       </div>
+
+      {/* Coins earned */}
+      {coinsEarned > 0 && (
+        <div className="bg-amber-900/40 border border-amber-700/50 rounded-2xl px-6 py-4 text-center w-full max-w-xs">
+          <div className="text-amber-400 text-xs tracking-widest uppercase mb-1">Coins Earned</div>
+          <div className="text-amber-300 text-3xl font-black">🪙 +{coinsEarned}</div>
+          <div className="text-amber-600 text-xs mt-1">Total: {totalCoins}</div>
+        </div>
+      )}
 
       {/* Buttons */}
       <div className="flex flex-col gap-3 w-full max-w-xs">
@@ -352,7 +423,6 @@ function ResultScreen({
         >
           TRY AGAIN
         </button>
-
         <button
           onClick={handleShare}
           className="w-full h-12 bg-gray-900 border border-gray-700 text-white font-bold text-sm
@@ -371,24 +441,27 @@ function ResultScreen({
 // ─── App ─────────────────────────────────────────────────────────────────────
 function App() {
   const [screen, setScreen] = useState<Screen>("home");
-  // Infinite shuffled queue — refilled when exhausted
   const queueRef = useRef<Question[]>([]);
   const [currentQ, setCurrentQ] = useState<Question | null>(null);
-  const [qIndex, setQIndex] = useState(0); // used as key to reset GameScreen
+  const [qIndex, setQIndex] = useState(0);
   const [score, setScore] = useState(0);
+  const [coinsEarned, setCoinsEarned] = useState(0);
   const [bestScore, setBestScore] = useState(getBestScore());
+  const [totalCoins, setTotalCoins] = useState(getTotalCoins());
 
   const nextQuestion = useCallback(() => {
     if (queueRef.current.length === 0) {
-      queueRef.current = shuffle(QUESTIONS);
+      // Refill with hard questions only once all done
+      queueRef.current = shuffle(QUESTIONS.filter((q) => q.tier >= 3));
     }
     setCurrentQ(queueRef.current.shift()!);
     setQIndex((i) => i + 1);
   }, []);
 
   const startGame = useCallback(() => {
-    queueRef.current = shuffle(QUESTIONS);
+    queueRef.current = buildQueue();
     setScore(0);
+    setCoinsEarned(0);
     setQIndex(0);
     setCurrentQ(queueRef.current.shift()!);
     setScreen("game");
@@ -400,9 +473,12 @@ function App() {
       const isCorrect = selected === currentQ.answer;
 
       if (!isCorrect) {
-        // Save best score before showing result
+        const earned = coinsForScore(score);
         saveBestScore(score);
+        addCoins(earned);
         setBestScore(getBestScore());
+        setCoinsEarned(earned);
+        setTotalCoins(getTotalCoins());
         setScreen("result");
         return;
       }
@@ -413,7 +489,8 @@ function App() {
     [currentQ, score, nextQuestion]
   );
 
-  if (screen === "home") return <HomeScreen onStart={startGame} bestScore={bestScore} />;
+  if (screen === "home")
+    return <HomeScreen onStart={startGame} bestScore={bestScore} totalCoins={totalCoins} />;
 
   if (screen === "game" && currentQ) {
     return (
@@ -428,10 +505,13 @@ function App() {
   }
 
   if (screen === "result") {
-    return <ResultScreen score={score} onRetry={startGame} />;
+    return <ResultScreen score={score} coinsEarned={coinsEarned} onRetry={startGame} />;
   }
 
   return null;
 }
 
 export default App;
+
+// Suppress unused import warning for SORTED_QUESTIONS (used for reference)
+void SORTED_QUESTIONS;
