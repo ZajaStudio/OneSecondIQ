@@ -56,7 +56,10 @@ function shuffle<T>(arr: T[]): T[] {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 type Screen = "home" | "game" | "result";
-const TIMER_MS = 1000;
+const PREVIEW_MS = 500;       // buttons disabled for 0.5s after question appears
+const TIMER_EASY_MS = 1500;   // first 3 questions: 1.5s
+const TIMER_NORMAL_MS = 1000; // after Q3: 1s
+const EASY_QUESTIONS = 3;     // number of "easy" (longer timer) questions
 const STRESS_THRESHOLD = 300; // last 300ms = red + stress
 
 // ─── Local best score ─────────────────────────────────────────────────────────
@@ -130,49 +133,67 @@ function GameScreen({
   score: number;
   onAnswer: (selected: string) => void;
 }) {
+  // Which timer duration applies to this question
+  const timerMs = questionIndex < EASY_QUESTIONS ? TIMER_EASY_MS : TIMER_NORMAL_MS;
+
+  // phase: "preview" → buttons locked for 0.5s, "active" → timer running
+  const [phase, setPhase] = useState<"preview" | "active">("preview");
   const [elapsed, setElapsed] = useState(0);
   const [answered, setAnswered] = useState<string | null>(null);
-  const startRef = useRef<number>(Date.now());
   const rafRef = useRef<number>(0);
+  const startRef = useRef<number>(0);
   const doneRef = useRef(false);
 
   useEffect(() => {
+    // Reset on every new question
+    setPhase("preview");
     setElapsed(0);
     setAnswered(null);
     doneRef.current = false;
-    startRef.current = Date.now();
 
-    const tick = () => {
-      if (doneRef.current) return;
-      const delta = Date.now() - startRef.current;
-      setElapsed(delta);
+    // Preview phase: 0.5s lock, then switch to active and start the real timer
+    const previewTimeout = setTimeout(() => {
+      setPhase("active");
+      startRef.current = Date.now();
 
-      if (delta >= TIMER_MS) {
-        doneRef.current = true;
-        onAnswer("__timeout__");
-        return;
-      }
+      const tick = () => {
+        if (doneRef.current) return;
+        const delta = Date.now() - startRef.current;
+        setElapsed(delta);
+
+        if (delta >= timerMs) {
+          doneRef.current = true;
+          onAnswer("__timeout__");
+          return;
+        }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+
       rafRef.current = requestAnimationFrame(tick);
-    };
+    }, PREVIEW_MS);
 
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
+    return () => {
+      clearTimeout(previewTimeout);
+      cancelAnimationFrame(rafRef.current);
+    };
   }, [questionIndex]); // eslint-disable-line
 
   const handleAnswer = useCallback(
     (opt: string) => {
-      if (doneRef.current) return;
+      if (doneRef.current || phase === "preview") return;
       doneRef.current = true;
       cancelAnimationFrame(rafRef.current);
       setAnswered(opt);
       setTimeout(() => onAnswer(opt), 180);
     },
-    [onAnswer]
+    [onAnswer, phase]
   );
 
-  const remaining = Math.max(0, TIMER_MS - elapsed);
-  const progress = Math.min(elapsed / TIMER_MS, 1);
-  const isStress = remaining <= STRESS_THRESHOLD;
+  const isPreviewing = phase === "preview";
+  const remaining = isPreviewing ? timerMs : Math.max(0, timerMs - elapsed);
+  const progress = isPreviewing ? 0 : Math.min(elapsed / timerMs, 1);
+  const isStress = !isPreviewing && remaining <= STRESS_THRESHOLD;
+  const isEasy = questionIndex < EASY_QUESTIONS;
 
   return (
     <div
@@ -182,7 +203,12 @@ function GameScreen({
     >
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="text-xs text-gray-500 font-mono">Q{questionIndex + 1}</div>
+        <div className="flex items-center gap-2">
+          <div className="text-xs text-gray-500 font-mono">Q{questionIndex + 1}</div>
+          {isEasy && (
+            <div className="text-xs text-blue-400 font-bold tracking-wider">EASY</div>
+          )}
+        </div>
         <div className="flex items-center gap-1 text-yellow-400 font-bold text-sm">
           <span>⚡</span>
           <span>{score}</span>
@@ -191,12 +217,17 @@ function GameScreen({
 
       {/* Timer bar */}
       <div className="relative h-2 rounded-full bg-gray-800 overflow-hidden">
-        <div
-          className={`absolute left-0 top-0 h-full rounded-full transition-none ${
-            isStress ? "bg-red-500" : remaining > 600 ? "bg-green-400" : "bg-yellow-400"
-          } ${isStress ? "animate-pulse" : ""}`}
-          style={{ width: `${(1 - progress) * 100}%` }}
-        />
+        {isPreviewing ? (
+          // Solid full bar during preview — shrinks to nothing then restarts
+          <div className="absolute left-0 top-0 h-full w-full rounded-full bg-blue-400 opacity-40" />
+        ) : (
+          <div
+            className={`absolute left-0 top-0 h-full rounded-full transition-none ${
+              isStress ? "bg-red-500 animate-pulse" : remaining > timerMs * 0.6 ? "bg-green-400" : "bg-yellow-400"
+            }`}
+            style={{ width: `${(1 - progress) * 100}%` }}
+          />
+        )}
       </div>
 
       {/* Timer number */}
@@ -205,7 +236,13 @@ function GameScreen({
           isStress ? "animate-[shake_0.1s_ease-in-out_infinite]" : ""
         }`}
         style={{
-          color: isStress ? "#ef4444" : remaining > 600 ? "#4ade80" : "#facc15",
+          color: isPreviewing
+            ? "#60a5fa"
+            : isStress
+              ? "#ef4444"
+              : remaining > timerMs * 0.6
+                ? "#4ade80"
+                : "#facc15",
         }}
       >
         {(remaining / 1000).toFixed(2)}
@@ -220,7 +257,9 @@ function GameScreen({
       <div className="grid grid-cols-2 gap-3 pb-4">
         {question.options.map((opt) => {
           let bg = "bg-gray-900 border-gray-700 text-white";
-          if (answered) {
+          if (isPreviewing) {
+            bg = "bg-gray-900 border-gray-800 text-gray-500 opacity-50";
+          } else if (answered) {
             if (opt === question.answer) bg = "bg-green-500 border-green-400 text-black";
             else if (opt === answered) bg = "bg-red-500 border-red-400 text-white";
             else bg = "bg-gray-900 border-gray-800 text-gray-600";
@@ -230,14 +269,24 @@ function GameScreen({
             <button
               key={opt}
               onClick={() => handleAnswer(opt)}
+              disabled={isPreviewing}
               className={`rounded-xl border-2 py-5 px-3 text-center font-bold text-base
-                          active:scale-95 transition-all duration-75 ${bg}`}
+                          transition-all duration-75 ${bg} ${
+                            !isPreviewing && !answered ? "active:scale-95" : ""
+                          }`}
             >
               {opt}
             </button>
           );
         })}
       </div>
+
+      {/* Preview hint */}
+      {isPreviewing && (
+        <p className="text-center text-xs text-blue-400 animate-pulse -mt-2 pb-2">
+          Read the question…
+        </p>
+      )}
     </div>
   );
 }
