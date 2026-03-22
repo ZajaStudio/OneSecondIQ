@@ -38,39 +38,72 @@ const QUESTIONS: Question[] = [
   { q: "How many teeth does an adult human have?", options: ["28", "30", "32", "34"], answer: "32" },
   { q: "What is 100 − 37?", options: ["53", "63", "73", "83"], answer: "63" },
   { q: "Which bird can't fly?", options: ["Eagle", "Parrot", "Penguin", "Sparrow"], answer: "Penguin" },
+  { q: "What is 3 × 3?", options: ["6", "7", "9", "12"], answer: "9" },
+  { q: "How many wheels does a bicycle have?", options: ["1", "2", "3", "4"], answer: "2" },
+  { q: "What is the fastest land animal?", options: ["Lion", "Horse", "Cheetah", "Leopard"], answer: "Cheetah" },
+  { q: "Which season comes after summer?", options: ["Spring", "Winter", "Autumn", "None"], answer: "Autumn" },
+  { q: "How many seconds in a minute?", options: ["30", "60", "90", "100"], answer: "60" },
+  { q: "What is 8 + 7?", options: ["13", "14", "15", "16"], answer: "15" },
+  { q: "What is the capital of France?", options: ["Rome", "Berlin", "Paris", "Madrid"], answer: "Paris" },
+  { q: "How many colors in a rainbow?", options: ["5", "6", "7", "8"], answer: "7" },
+  { q: "What is 9 × 9?", options: ["72", "81", "90", "99"], answer: "81" },
+  { q: "Which planet is known as the Red Planet?", options: ["Venus", "Jupiter", "Mars", "Saturn"], answer: "Mars" },
 ];
 
 function shuffle<T>(arr: T[]): T[] {
   return [...arr].sort(() => Math.random() - 0.5);
 }
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+// ─── Constants ───────────────────────────────────────────────────────────────
 type Screen = "home" | "game" | "result";
-
 const TIMER_MS = 1000;
+const STRESS_THRESHOLD = 300; // last 300ms = red + stress
+
+// ─── Local best score ─────────────────────────────────────────────────────────
+function getBestScore(): number {
+  return parseInt(localStorage.getItem("iq_best") ?? "0", 10);
+}
+function saveBestScore(score: number) {
+  const current = getBestScore();
+  if (score > current) localStorage.setItem("iq_best", String(score));
+}
+
+// ─── Emotional messages ───────────────────────────────────────────────────────
+function getMessage(score: number): { emoji: string; text: string } {
+  if (score === 0) return { emoji: "💀", text: "Didn't even start..." };
+  if (score === 1) return { emoji: "😬", text: "Rough start." };
+  if (score <= 3) return { emoji: "😅", text: "You can do better!" };
+  if (score <= 6) return { emoji: "🔥", text: "Getting warm!" };
+  if (score <= 10) return { emoji: "⚡", text: "Lightning fast!" };
+  if (score <= 15) return { emoji: "🧠", text: "Massive brain!" };
+  return { emoji: "👑", text: "ABSOLUTE GENIUS!" };
+}
 
 // ─── Home Screen ─────────────────────────────────────────────────────────────
-function HomeScreen({ onStart }: { onStart: () => void }) {
+function HomeScreen({ onStart, bestScore }: { onStart: () => void; bestScore: number }) {
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white px-6 gap-10">
-      {/* Logo */}
       <div className="text-center">
         <div className="text-6xl font-black tracking-tighter leading-none text-white">
           1<span className="text-yellow-400">SEC</span>
         </div>
-        <div className="text-2xl font-bold tracking-widest text-gray-400 mt-1">
-          IQ
-        </div>
+        <div className="text-2xl font-bold tracking-widest text-gray-400 mt-1">IQ</div>
       </div>
 
-      {/* Tagline */}
       <p className="text-center text-gray-400 text-sm max-w-xs leading-relaxed">
         Answer fast. Think faster. You have{" "}
-        <span className="text-yellow-400 font-bold">1 second</span> per
-        question.
+        <span className="text-yellow-400 font-bold">1 second</span> per question.
+        <br />
+        <span className="text-gray-600">One mistake and it's over.</span>
       </p>
 
-      {/* Start Button */}
+      {bestScore > 0 && (
+        <div className="text-center">
+          <div className="text-xs text-gray-600 mb-1 tracking-widest uppercase">Best Score</div>
+          <div className="text-3xl font-black text-yellow-400">{bestScore}</div>
+        </div>
+      )}
+
       <button
         onClick={onStart}
         className="w-48 h-16 bg-yellow-400 text-black font-black text-xl tracking-wider rounded-2xl
@@ -80,7 +113,7 @@ function HomeScreen({ onStart }: { onStart: () => void }) {
         START
       </button>
 
-      <p className="text-xs text-gray-600">tap · think · win</p>
+      <p className="text-xs text-gray-600">tap · think · survive</p>
     </div>
   );
 }
@@ -103,7 +136,6 @@ function GameScreen({
   const rafRef = useRef<number>(0);
   const doneRef = useRef(false);
 
-  // Reset when question changes
   useEffect(() => {
     setElapsed(0);
     setAnswered(null);
@@ -112,8 +144,7 @@ function GameScreen({
 
     const tick = () => {
       if (doneRef.current) return;
-      const now = Date.now();
-      const delta = now - startRef.current;
+      const delta = Date.now() - startRef.current;
       setElapsed(delta);
 
       if (delta >= TIMER_MS) {
@@ -125,9 +156,7 @@ function GameScreen({
     };
 
     rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(rafRef.current);
-    };
+    return () => cancelAnimationFrame(rafRef.current);
   }, [questionIndex]); // eslint-disable-line
 
   const handleAnswer = useCallback(
@@ -136,28 +165,24 @@ function GameScreen({
       doneRef.current = true;
       cancelAnimationFrame(rafRef.current);
       setAnswered(opt);
-      // brief flash then move on
-      setTimeout(() => onAnswer(opt), 200);
+      setTimeout(() => onAnswer(opt), 180);
     },
     [onAnswer]
   );
 
-  const progress = Math.min(elapsed / TIMER_MS, 1);
   const remaining = Math.max(0, TIMER_MS - elapsed);
-  const timerColor =
-    remaining > 600
-      ? "bg-green-400"
-      : remaining > 300
-        ? "bg-yellow-400"
-        : "bg-red-500";
+  const progress = Math.min(elapsed / TIMER_MS, 1);
+  const isStress = remaining <= STRESS_THRESHOLD;
 
   return (
-    <div className="flex flex-col min-h-screen bg-black text-white px-5 py-8 gap-6">
+    <div
+      className={`flex flex-col min-h-screen bg-black text-white px-5 py-8 gap-6 transition-colors duration-100 ${
+        isStress ? "bg-red-950/30" : ""
+      }`}
+    >
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="text-xs text-gray-500 font-mono">
-          Q{questionIndex + 1}
-        </div>
+        <div className="text-xs text-gray-500 font-mono">Q{questionIndex + 1}</div>
         <div className="flex items-center gap-1 text-yellow-400 font-bold text-sm">
           <span>⚡</span>
           <span>{score}</span>
@@ -167,16 +192,20 @@ function GameScreen({
       {/* Timer bar */}
       <div className="relative h-2 rounded-full bg-gray-800 overflow-hidden">
         <div
-          className={`absolute left-0 top-0 h-full rounded-full transition-none ${timerColor}`}
+          className={`absolute left-0 top-0 h-full rounded-full transition-none ${
+            isStress ? "bg-red-500" : remaining > 600 ? "bg-green-400" : "bg-yellow-400"
+          } ${isStress ? "animate-pulse" : ""}`}
           style={{ width: `${(1 - progress) * 100}%` }}
         />
       </div>
 
       {/* Timer number */}
       <div
-        className="text-center font-mono font-black text-5xl tabular-nums"
+        className={`text-center font-mono font-black text-5xl tabular-nums ${
+          isStress ? "animate-[shake_0.1s_ease-in-out_infinite]" : ""
+        }`}
         style={{
-          color: remaining > 600 ? "#4ade80" : remaining > 300 ? "#facc15" : "#ef4444",
+          color: isStress ? "#ef4444" : remaining > 600 ? "#4ade80" : "#facc15",
         }}
       >
         {(remaining / 1000).toFixed(2)}
@@ -184,9 +213,7 @@ function GameScreen({
 
       {/* Question */}
       <div className="flex-1 flex items-center justify-center">
-        <h2 className="text-center text-xl font-bold leading-tight px-2">
-          {question.q}
-        </h2>
+        <h2 className="text-center text-xl font-bold leading-tight px-2">{question.q}</h2>
       </div>
 
       {/* Options */}
@@ -218,62 +245,74 @@ function GameScreen({
 // ─── Result Screen ────────────────────────────────────────────────────────────
 function ResultScreen({
   score,
-  total,
   onRetry,
 }: {
   score: number;
-  total: number;
   onRetry: () => void;
 }) {
-  const pct = Math.round((score / total) * 100);
+  const bestScore = getBestScore();
+  const isNewBest = score >= bestScore && score > 0;
+  const { emoji, text } = getMessage(score);
 
-  let emoji = "💀";
-  let label = "Ouch!";
-  let color = "text-red-400";
-
-  if (pct >= 80) { emoji = "🧠"; label = "Galaxy Brain!"; color = "text-yellow-400"; }
-  else if (pct >= 60) { emoji = "🔥"; label = "On Fire!"; color = "text-orange-400"; }
-  else if (pct >= 40) { emoji = "😅"; label = "Not Bad!"; color = "text-blue-400"; }
-  else if (pct >= 20) { emoji = "😬"; label = "Rough..."; color = "text-purple-400"; }
+  const handleShare = () => {
+    const shareText = `I scored ${score} in 1 SECOND IQ. Can you beat me? 🧠⚡`;
+    if (navigator.share) {
+      navigator
+        .share({ text: shareText })
+        .catch(() => {/* user dismissed */});
+    } else {
+      navigator.clipboard
+        .writeText(shareText)
+        .then(() => alert("Copied to clipboard!"))
+        .catch(() => {/* ignore */});
+    }
+  };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white px-6 gap-8">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white px-6 gap-7">
       {/* Emoji */}
       <div className="text-7xl">{emoji}</div>
 
-      {/* Label */}
-      <div className={`text-2xl font-black tracking-wider ${color}`}>{label}</div>
+      {/* Emotional message */}
+      <div className="text-xl font-black tracking-wider text-center text-gray-200">{text}</div>
 
       {/* Score */}
       <div className="text-center">
-        <div className="text-7xl font-black tabular-nums text-white">
-          {score}
-        </div>
-        <div className="text-gray-500 text-sm mt-1">
-          correct out of {total}
-        </div>
+        <div className="text-8xl font-black tabular-nums text-yellow-400">{score}</div>
+        <div className="text-gray-500 text-sm mt-1">correct answers</div>
       </div>
 
-      {/* Score bar */}
-      <div className="w-full max-w-xs h-3 bg-gray-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all duration-700 ${
-            pct >= 60 ? "bg-yellow-400" : "bg-gray-500"
-          }`}
-          style={{ width: `${pct}%` }}
-        />
+      {/* Best score */}
+      <div className="text-center">
+        {isNewBest && score > 0 ? (
+          <div className="text-green-400 font-bold text-sm tracking-wider">🏆 NEW BEST!</div>
+        ) : (
+          <div className="text-gray-600 text-sm">
+            Best: <span className="text-gray-400 font-bold">{bestScore}</span>
+          </div>
+        )}
       </div>
-      <div className="text-gray-500 text-xs -mt-4">{pct}% accuracy</div>
 
-      {/* Retry */}
-      <button
-        onClick={onRetry}
-        className="w-48 h-14 bg-yellow-400 text-black font-black text-lg tracking-wider
-                   rounded-2xl active:scale-95 transition-transform duration-75
-                   shadow-lg shadow-yellow-400/30 hover:bg-yellow-300"
-      >
-        TRY AGAIN
-      </button>
+      {/* Buttons */}
+      <div className="flex flex-col gap-3 w-full max-w-xs">
+        <button
+          onClick={onRetry}
+          className="w-full h-14 bg-yellow-400 text-black font-black text-lg tracking-wider
+                     rounded-2xl active:scale-95 transition-transform duration-75
+                     shadow-lg shadow-yellow-400/30 hover:bg-yellow-300"
+        >
+          TRY AGAIN
+        </button>
+
+        <button
+          onClick={handleShare}
+          className="w-full h-12 bg-gray-900 border border-gray-700 text-white font-bold text-sm
+                     tracking-wider rounded-2xl active:scale-95 transition-transform duration-75
+                     hover:bg-gray-800 flex items-center justify-center gap-2"
+        >
+          <span>↗</span> Share Result
+        </button>
+      </div>
 
       <p className="text-xs text-gray-700">1 SECOND IQ</p>
     </div>
@@ -283,47 +322,56 @@ function ResultScreen({
 // ─── App ─────────────────────────────────────────────────────────────────────
 function App() {
   const [screen, setScreen] = useState<Screen>("home");
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [qIndex, setQIndex] = useState(0);
+  // Infinite shuffled queue — refilled when exhausted
+  const queueRef = useRef<Question[]>([]);
+  const [currentQ, setCurrentQ] = useState<Question | null>(null);
+  const [qIndex, setQIndex] = useState(0); // used as key to reset GameScreen
   const [score, setScore] = useState(0);
+  const [bestScore, setBestScore] = useState(getBestScore());
 
-  const startGame = () => {
-    const shuffled = shuffle(QUESTIONS).slice(0, 10);
-    setQuestions(shuffled);
-    setQIndex(0);
+  const nextQuestion = useCallback(() => {
+    if (queueRef.current.length === 0) {
+      queueRef.current = shuffle(QUESTIONS);
+    }
+    setCurrentQ(queueRef.current.shift()!);
+    setQIndex((i) => i + 1);
+  }, []);
+
+  const startGame = useCallback(() => {
+    queueRef.current = shuffle(QUESTIONS);
     setScore(0);
+    setQIndex(0);
+    setCurrentQ(queueRef.current.shift()!);
     setScreen("game");
-  };
+  }, []);
 
-  const handleAnswer = (selected: string) => {
-    const current = questions[qIndex];
-    const isCorrect = selected === current?.answer;
+  const handleAnswer = useCallback(
+    (selected: string) => {
+      if (!currentQ) return;
+      const isCorrect = selected === currentQ.answer;
 
-    if (!isCorrect) {
-      // Wrong or timeout → game over
-      setScreen("result");
-      return;
-    }
+      if (!isCorrect) {
+        // Save best score before showing result
+        saveBestScore(score);
+        setBestScore(getBestScore());
+        setScreen("result");
+        return;
+      }
 
-    const nextScore = score + 1;
-    setScore(nextScore);
+      setScore((s) => s + 1);
+      nextQuestion();
+    },
+    [currentQ, score, nextQuestion]
+  );
 
-    if (qIndex + 1 >= questions.length) {
-      // All questions answered!
-      setScreen("result");
-    } else {
-      setQIndex((i) => i + 1);
-    }
-  };
+  if (screen === "home") return <HomeScreen onStart={startGame} bestScore={bestScore} />;
 
-  if (screen === "home") return <HomeScreen onStart={startGame} />;
-
-  if (screen === "game" && questions[qIndex]) {
+  if (screen === "game" && currentQ) {
     return (
       <GameScreen
         key={qIndex}
-        question={questions[qIndex]}
-        questionIndex={qIndex}
+        question={currentQ}
+        questionIndex={qIndex - 1}
         score={score}
         onAnswer={handleAnswer}
       />
@@ -331,13 +379,7 @@ function App() {
   }
 
   if (screen === "result") {
-    return (
-      <ResultScreen
-        score={score}
-        total={Math.min(qIndex + 1, questions.length)}
-        onRetry={startGame}
-      />
-    );
+    return <ResultScreen score={score} onRetry={startGame} />;
   }
 
   return null;
